@@ -25,8 +25,8 @@ static ProjectVersion[] Projects = new[]
 	//new ProjectVersion("Sdcb.Mkldnn", "0.19"), // 0.19
 	//new ProjectVersion("Sdcb.Paddle2Onnx", "1.0.0-rc.2"), // 1.0.0.2
 	new ProjectVersion("Sdcb.PaddleInference", "3.3.1"),
-	new ProjectVersion("Sdcb.PaddleOCR", "3.3.1"),
-	new ProjectVersion("Sdcb.PaddleOCR.Models.Online", "3.3.1"),
+	new ProjectVersion("Sdcb.PaddleOCR", "3.3.2"),
+	new ProjectVersion("Sdcb.PaddleOCR.Models.Online", "3.3.2"),
 	new ProjectVersion("Sdcb.PaddleOCR.Models.Local", "3.3.1"),
 	//new ProjectVersion("Sdcb.PaddleOCR.Models.Shared", "3.0.0"),
 	new ProjectVersion("Sdcb.PaddleOCR.Models.LocalV5", "3.3.1"),
