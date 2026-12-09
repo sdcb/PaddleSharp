@@ -204,6 +204,8 @@ This directly effect the step 2, set to `false` can skip this step, which will u
 
 Close this option can make the full process about  `~10%` faster.
 
+The online full models (`OnlineFullModels.*`) use `OnlineClassificationModel.TextLineOrientation` (PP-LCNet_x1_0_textline_ori, the classifier PP-OCRv5 uses) since 3.3.2. The older `ChineseMobileV2` cls model cannot run on Paddle Inference 3.3.x.
+
 
 ### PaddleOcrAll.AllowRotateDetection
 Default value: `true`

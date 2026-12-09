@@ -23,7 +23,7 @@ public class FileClassificationModel : ClassificationModel
     }
 
     /// <inheritdoc/>
-    public override OcrShape Shape => DefaultShape;
+    public override OcrShape Shape => GetDefaultShape(Version);
 
     /// <inheritdoc/>
     public override PaddleConfig CreateConfig() => PaddleConfig.FromModelDir(DirectoryPath);

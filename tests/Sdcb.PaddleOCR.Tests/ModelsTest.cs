@@ -47,6 +47,61 @@ public class ModelsTest(ITestOutputHelper console)
         FastCheck(model);
     }
 
+    [Fact]
+    public async Task RotatedAndVerticalLinesOnline()
+    {
+        // one line drawn four ways: horizontal, upside down, top-to-bottom and bottom-to-top. Vertical crops are turned
+        // 90° clockwise, the textline orientation classifier fixes the ones that end up upside down.
+        FullOcrModel model = await OnlineFullModels.ChineseV5.DownloadAsync();
+        using Mat line = new(new Size(560, 70), MatType.CV_8UC3, Scalar.White);
+        Cv2.PutText(line, "PaddleSharp 2026", new Point(10, 52), HersheyFonts.HersheySimplex, 1.6, Scalar.Black, 3);
+
+        using Mat canvas = new(new Size(1000, 1000), MatType.CV_8UC3, Scalar.White);
+        using Mat upsideDown = line.Flip(FlipMode.XY);
+        using Mat topToBottom = new();
+        using Mat bottomToTop = new();
+        Cv2.Rotate(line, topToBottom, RotateFlags.Rotate90Clockwise);
+        Cv2.Rotate(line, bottomToTop, RotateFlags.Rotate90Counterclockwise);
+        line.CopyTo(canvas[new Rect(40, 40, line.Width, line.Height)]);
+        upsideDown.CopyTo(canvas[new Rect(40, 200, line.Width, line.Height)]);
+        topToBottom.CopyTo(canvas[new Rect(700, 40, topToBottom.Width, topToBottom.Height)]);
+        bottomToTop.CopyTo(canvas[new Rect(850, 40, bottomToTop.Width, bottomToTop.Height)]);
+
+        using PaddleOcrAll all = new(model)
+        {
+            AllowRotateDetection = true,
+            Enable180Classification = true,
+        };
+        PaddleOcrResult result = all.Run(canvas);
+        foreach (PaddleOcrResultRegion region in result.Regions)
+        {
+            console.WriteLine($"Text: {region.Text}, Score: {region.Score}, RectCenter: {region.Rect.Center}, RectSize: {region.Rect.Size}, Angle: {region.Rect.Angle}");
+        }
+        // the detector may split a line at the space, so count the words instead of the regions
+        string[] words = result.Regions.SelectMany(r => r.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToArray();
+        Assert.Equal(4, words.Count(w => w == "PaddleSharp"));
+        Assert.Equal(4, words.Count(w => w == "2026"));
+        Assert.Equal(8, words.Length);
+    }
+
+    [Fact]
+    public async Task ReusesPredictorsAcrossCallsAndThreads()
+    {
+        FullOcrModel model = await (OnlineFullModels.ChineseV5 with { ClsModel = null }).DownloadAsync();
+        byte[] sampleImageData = File.ReadAllBytes(@"./samples/vsext.png");
+        using PaddleOcrAll all = new(model) { AllowRotateDetection = true };
+        using Mat src = Cv2.ImDecode(sampleImageData, ImreadModes.Color);
+        string expected = all.Run(src).Text;
+        Assert.NotEmpty(expected);
+        string[] parallel = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => Task.Run(() =>
+        {
+            using Mat copy = src.Clone();
+            return all.Run(copy).Text;
+        })));
+        Assert.All(parallel, t => Assert.Equal(expected, t));
+        Assert.Equal(expected, all.Run(src).Text);
+    }
+
     private void FastCheck(FullOcrModel model)
     {
         // from: https://visualstudio.microsoft.com/wp-content/uploads/2021/11/Home-page-extension-visual-updated.png

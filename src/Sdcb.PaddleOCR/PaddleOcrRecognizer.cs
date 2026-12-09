@@ -14,7 +14,7 @@ namespace Sdcb.PaddleOCR;
 /// </summary>
 public class PaddleOcrRecognizer : IDisposable
 {
-    private readonly PaddlePredictor _p;
+    private readonly PredictorPool _pool;
 
     /// <summary>
     /// Recognization model being used for OCR.
@@ -32,7 +32,7 @@ public class PaddleOcrRecognizer : IDisposable
         PaddleConfig c = model.CreateConfig();
         model.ConfigureDevice(c, configure);
 
-        _p = c.CreatePredictor();
+        _pool = new PredictorPool(c.CreatePredictor());
     }
 
     /// <summary>
@@ -43,19 +43,19 @@ public class PaddleOcrRecognizer : IDisposable
     public PaddleOcrRecognizer(RecognizationModel model, PaddlePredictor predictor)
     {
         Model = model;
-        _p = predictor;
+        _pool = new PredictorPool(predictor);
     }
 
     /// <summary>
     /// Creates a new <see cref="PaddleOcrRecognizer"/> instance that is a copy of the current instance.
     /// </summary>
     /// <returns>A copy of the current <see cref="PaddleOcrRecognizer"/> instance.</returns>
-    public PaddleOcrRecognizer Clone() => new(Model, _p.Clone());
+    public PaddleOcrRecognizer Clone() => new(Model, _pool.Root.Clone());
 
     /// <summary>
     /// Releases all resources used by the current instance of the <see cref="PaddleOcrRecognizer"/> class.
     /// </summary>
-    public void Dispose() => _p.Dispose();
+    public void Dispose() => _pool.Dispose();
 
     /// <summary>
     /// Run OCR recognition on multiple images in batches.
@@ -114,7 +114,8 @@ public class PaddleOcrRecognizer : IDisposable
             return 1.0 * size.Width / size.Height * modelHeight;
         }));
 
-        using PaddlePredictor predictor = _p.Clone();
+        using PredictorPool.Lease lease = _pool.Rent();
+        PaddlePredictor predictor = lease.Predictor;
         Mat[] normalizeds = null!;
         try
         {

@@ -39,11 +39,24 @@ public record OnlineClassificationModel(string Name, IModelDownloadSource[] Sour
     public static OnlineClassificationModel ChineseMobileV2 => new("ch_ppocr_mobile_v2.0_cls", ModelDownloadSources.Create("https://paddleocr.bj.bcebos.com/dygraph_v2.0/ch/ch_ppocr_mobile_v2.0_cls_infer.tar", "PaddlePaddle/PP-LCNet_x1_0_textline_ori", "inference.json", "inference.pdiparams"), ModelVersion.V2);
 
     /// <summary>
+    /// Gets the PP-LCNet_x1_0 textline orientation model (0° / 180°) that PP-OCRv5 uses (Size: 6.5M).
+    /// Runs on Paddle Inference 3.x, unlike the v2.0 cls models.
+    /// </summary>
+    public static OnlineClassificationModel TextLineOrientation => new("PP-LCNet_x1_0_textline_ori", ModelDownloadSources.Create("https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/PP-LCNet_x1_0_textline_ori_infer.tar", "PaddlePaddle/PP-LCNet_x1_0_textline_ori", "inference.json", "inference.pdiparams"), ModelVersion.V5);
+
+    /// <summary>
+    /// Gets the smaller PP-LCNet_x0_25 textline orientation model (0° / 180°) (Size: 1.1M).
+    /// </summary>
+    public static OnlineClassificationModel TextLineOrientationX025 => new("PP-LCNet_x0_25_textline_ori", ModelDownloadSources.Create("https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/PP-LCNet_x0_25_textline_ori_infer.tar", "PaddlePaddle/PP-LCNet_x0_25_textline_ori", "inference.json", "inference.pdiparams"), ModelVersion.V5);
+
+    /// <summary>
     /// Gets an array of all available online classification models.
     /// </summary>
     public static OnlineClassificationModel[] All => new[]
     {
         ChineseMobileSlimV2,
         ChineseMobileV2,
+        TextLineOrientation,
+        TextLineOrientationX025,
     };
 }

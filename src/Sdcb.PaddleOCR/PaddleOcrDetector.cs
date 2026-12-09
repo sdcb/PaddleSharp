@@ -13,8 +13,8 @@ namespace Sdcb.PaddleOCR;
 /// </summary>
 public class PaddleOcrDetector : IDisposable
 {
-    /// <summary>Holds an instance of the PaddlePredictor class.</summary>
-    readonly PaddlePredictor _p;
+    /// <summary>Holds the root PaddlePredictor and the clones that calls run on.</summary>
+    readonly PredictorPool _pool;
 
     /// <summary>Gets or sets the maximum size for resizing the input image.</summary>
     public int? MaxSize { get; set; } = 960;
@@ -41,7 +41,7 @@ public class PaddleOcrDetector : IDisposable
         PaddleConfig c = model.CreateConfig();
         model.ConfigureDevice(c, configure);
 
-        _p = c.CreatePredictor();
+        _pool = new PredictorPool(c.CreatePredictor());
     }
 
     /// <summary>
@@ -58,7 +58,7 @@ public class PaddleOcrDetector : IDisposable
     /// <param name="predictor">The PaddlePredictor to use.</param>
     public PaddleOcrDetector(PaddlePredictor predictor)
     {
-        _p = predictor;
+        _pool = new PredictorPool(predictor);
     }
 
     /// <summary>
@@ -75,7 +75,7 @@ public class PaddleOcrDetector : IDisposable
     /// <returns>A new PaddleOcrDetector instance with the same configuration.</returns>
     public PaddleOcrDetector Clone()
     {
-        return new PaddleOcrDetector(_p.Clone());
+        return new PaddleOcrDetector(_pool.Root.Clone());
     }
 
     /// <summary>
@@ -83,7 +83,7 @@ public class PaddleOcrDetector : IDisposable
     /// </summary>
     public void Dispose()
     {
-        _p.Dispose();
+        _pool.Dispose();
     }
 
     /// <summary>
@@ -210,7 +210,8 @@ public class PaddleOcrDetector : IDisposable
             normalized = Normalize(padded);
         }
 
-        using PaddlePredictor predictor = _p.Clone();
+        using PredictorPool.Lease lease = _pool.Rent();
+        PaddlePredictor predictor = lease.Predictor;
         using (Mat _ = normalized)
         using (PaddleTensor input = predictor.GetInputTensor(predictor.InputNames[0]))
         {

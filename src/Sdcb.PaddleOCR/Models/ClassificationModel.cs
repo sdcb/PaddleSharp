@@ -22,6 +22,17 @@ public abstract class ClassificationModel : OcrBaseModel
     public static OcrShape DefaultShape = new(3, 192, 48);
 
     /// <summary>
+    /// The OcrShape of the PP-LCNet textline orientation models used by PP-OCRv5 (<see cref="ModelVersion.V5"/>).
+    /// </summary>
+    public static OcrShape TextLineShape = new(3, 160, 80);
+
+    /// <summary>
+    /// The default OcrShape for a classification model of the given version.
+    /// </summary>
+    /// <param name="version">The version of the classification model.</param>
+    public static OcrShape GetDefaultShape(ModelVersion version) => version >= ModelVersion.V5 ? TextLineShape : DefaultShape;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="ClassificationModel"/> class with a given model version.
     /// </summary>
     /// <param name="version">The version of the classification model.</param>

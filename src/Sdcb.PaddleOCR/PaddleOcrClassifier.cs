@@ -10,7 +10,7 @@ namespace Sdcb.PaddleOCR;
 /// </summary>
 public class PaddleOcrClassifier : IDisposable
 {
-    private readonly PaddlePredictor _p;
+    private readonly PredictorPool _pool;
 
     /// <summary>
     /// Rotation threshold value used to determine if the image should be rotated.
@@ -23,6 +23,13 @@ public class PaddleOcrClassifier : IDisposable
     public OcrShape Shape { get; init; } = ClassificationModel.DefaultShape;
 
     /// <summary>
+    /// The model generation, which picks the preprocessing:
+    /// <see cref="ModelVersion.V2"/> to <see cref="ModelVersion.V4"/> for the PP-OCR v2.0 cls models (48×192 input),
+    /// <see cref="ModelVersion.V5"/> for the PP-LCNet textline orientation models used by PP-OCRv5 (80×160 input).
+    /// </summary>
+    public ModelVersion Version { get; init; } = ModelVersion.V2;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="PaddleOcrClassifier"/> class with a specified model and configuration.
     /// </summary>
     /// <param name="model">The <see cref="ClassificationModel"/> to use.</param>
@@ -30,10 +37,12 @@ public class PaddleOcrClassifier : IDisposable
     public PaddleOcrClassifier(ClassificationModel model, Action<PaddleConfig>? configure = null)
     {
         Shape = model.Shape;
+        Version = model.Version;
+        if (model.Version >= ModelVersion.V5) RotateThreshold = 0.5;
         PaddleConfig c = model.CreateConfig();
         model.ConfigureDevice(c, configure);
 
-        _p = c.CreatePredictor();
+        _pool = new PredictorPool(c.CreatePredictor());
     }
 
     /// <summary>
@@ -50,7 +59,7 @@ public class PaddleOcrClassifier : IDisposable
     /// <param name="predictor">The <see cref="PaddlePredictor"/> to use.</param>
     public PaddleOcrClassifier(PaddlePredictor predictor)
     {
-        _p = predictor;
+        _pool = new PredictorPool(predictor);
     }
 
     /// <summary>
@@ -65,16 +74,17 @@ public class PaddleOcrClassifier : IDisposable
     /// Creates and returns a new instance of the <see cref="PaddleOcrClassifier"/> class.
     /// </summary>
     /// <returns>A new instance of the <see cref="PaddleOcrClassifier"/> class.</returns>
-    public PaddleOcrClassifier Clone() => new(_p.Clone())
+    public PaddleOcrClassifier Clone() => new(_pool.Root.Clone())
     {
         RotateThreshold = RotateThreshold,
         Shape = Shape,
+        Version = Version,
     };
 
     /// <summary>
     /// Releases all resources used by the <see cref="PaddleOcrClassifier"/> object.
     /// </summary>
-    public void Dispose() => _p.Dispose();
+    public void Dispose() => _pool.Dispose();
 
     /// <summary>
     /// Determines whether the image should be rotated by 180 degrees based on the threshold value.
@@ -95,10 +105,11 @@ public class PaddleOcrClassifier : IDisposable
             throw new NotSupportedException($"{nameof(src)} channel must be 3 or 1, provided {src.Channels()}.");
         }
 
-        using Mat resized = ResizePadding(src, Shape);
+        using Mat resized = Version >= ModelVersion.V5 ? ResizePaddingTextLine(src, Shape) : ResizePadding(src, Shape);
         using Mat normalized = Normalize(resized);
 
-        using PaddlePredictor predictor = _p.Clone();
+        using PredictorPool.Lease lease = _pool.Rent();
+        PaddlePredictor predictor = lease.Predictor;
         using (PaddleTensor input = predictor.GetInputTensor(predictor.InputNames[0]))
         {
             input.Shape = new[] { 1, 3, normalized.Rows, normalized.Cols };
@@ -166,6 +177,30 @@ public class PaddleOcrClassifier : IDisposable
             src.Clone();
         double scaleRate = 1.0 * shape.Height / srcSize.Height;
         Mat resized = roi.Resize(new Size(Math.Floor(roi.Width * scaleRate), shape.Height));
+        if (resized.Width < shape.Width)
+        {
+            Cv2.CopyMakeBorder(resized, resized, 0, 0, 0, shape.Width - resized.Width, BorderTypes.Constant, Scalar.Black);
+        }
+        return resized;
+    }
+
+    /// <summary>
+    /// Keeps the aspect ratio at the model height. A line wider than twice the model's aspect ratio (4:1 for 80×160)
+    /// is classified from its left part only, squeezed into the model width; the rest of the width is padded black.
+    /// Same recipe as SimdPaddleOCR: squeezing a whole long line flattens the glyphs until 0°/180° is noise, while a
+    /// window of just the model's own 2:1 aspect is too short for upside-down Latin text.
+    /// </summary>
+    private static Mat ResizePaddingTextLine(Mat src, OcrShape shape)
+    {
+        Size srcSize = src.Size();
+        int window = (long)shape.Height * srcSize.Width > 2L * shape.Width * srcSize.Height
+            ? (int)(2L * shape.Width * srcSize.Height / shape.Height)
+            : srcSize.Width;
+        window = Math.Max(1, window);
+        int width = (int)Math.Min(shape.Width, ((long)shape.Height * window + srcSize.Height - 1) / srcSize.Height);
+        width = Math.Max(1, width);
+        using Mat roi = src[0, srcSize.Height, 0, window];
+        Mat resized = roi.Resize(new Size(width, shape.Height), 0, 0, InterpolationFlags.Linear);
         if (resized.Width < shape.Width)
         {
             Cv2.CopyMakeBorder(resized, resized, 0, 0, 0, shape.Width - resized.Width, BorderTypes.Constant, Scalar.Black);

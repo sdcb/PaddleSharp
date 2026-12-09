@@ -209,13 +209,14 @@ public class PaddleOcrAll : IDisposable
         };
 
         using Mat matrix = Cv2.GetPerspectiveTransform(srcPoints, dstPoints);
-        Mat dest = expanded.WarpPerspective(matrix, new Size(cw, ch), InterpolationFlags.Nearest, BorderTypes.Replicate);
+        Mat dest = expanded.WarpPerspective(matrix, new Size(cw, ch), InterpolationFlags.Cubic, BorderTypes.Replicate);
 
-        // Vertical text line → rotate 90° (CCW) so the recognizer sees a horizontal strip.
+        // Vertical text line → rotate 90° clockwise so the recognizer sees a horizontal strip, matching the crops of
+        // PaddleX and SimdPaddleOCR: a line written bottom-to-top comes out upright, one written top-to-bottom comes
+        // out upside down and is left to the 180° classifier.
         if (ch >= cw * 1.5)
         {
-            Cv2.Transpose(dest, dest);
-            Cv2.Flip(dest, dest, FlipMode.X);
+            Cv2.Rotate(dest, dest, RotateFlags.Rotate90Clockwise);
         }
         return dest;
     }
