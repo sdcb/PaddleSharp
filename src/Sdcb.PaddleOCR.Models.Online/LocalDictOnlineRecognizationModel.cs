@@ -47,7 +47,7 @@ public record LocalDictOnlineRecognizationModel(string Name, string DictName, IM
     /// <summary>
     /// v5 server model for Chinese recognition
     /// </summary>
-    public static LocalDictOnlineRecognizationModel ChineseServerV5 => new("PP-OCRv5_server_rec_infer.tar", "", ModelDownloadSources.Create("https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/PP-OCRv5_server_rec_infer.tar", "PaddlePaddle/PP-OCRv5_server_rec", "inference.json", "inference.pdiparams", "inference.yml"), ModelVersion.V5);
+    public static LocalDictOnlineRecognizationModel ChineseServerV5 => new("PP-OCRv5_server_rec_infer", "", ModelDownloadSources.Create("https://paddle-model-ecology.bj.bcebos.com/paddlex/official_inference_model/paddle3.0.0/PP-OCRv5_server_rec_infer.tar", "PaddlePaddle/PP-OCRv5_server_rec", "inference.json", "inference.pdiparams", "inference.yml"), ModelVersion.V5);
 
     /// <summary>
     /// v5 model for English recognition
