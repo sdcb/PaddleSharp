@@ -50,6 +50,12 @@ public class ModelsTest(ITestOutputHelper console)
     [Fact]
     public async Task RotatedAndVerticalLinesOnline()
     {
+        if (RuntimeInformation.IsOSPlatform(OSPlatform.OSX) && RuntimeInformation.OSArchitecture == Architecture.Arm64)
+        {
+            Console.WriteLine("Skipping: PaddleOcrAll leaves out the classifier on macOS arm64: https://github.com/PaddlePaddle/Paddle/issues/72413");
+            return;
+        }
+
         // one line drawn four ways: horizontal, upside down, top-to-bottom and bottom-to-top. Vertical crops are turned
         // 90° clockwise, the textline orientation classifier fixes the ones that end up upside down.
         FullOcrModel model = await OnlineFullModels.ChineseV5.DownloadAsync();
